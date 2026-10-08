@@ -18,4 +18,20 @@ const upload = multer({
   },
 });
 
-module.exports = { cloudinary, upload };
+const uploadImage = (file) => new Promise((resolve, reject) => {
+  const stream = cloudinary.uploader.upload_stream(
+    {
+      folder: 'balaji-jewellers',
+      resource_type: 'image',
+      transformation: [{ width: 800, height: 800, crop: 'limit', quality: 'auto:good' }],
+    },
+    (error, result) => {
+      if (error) reject(error);
+      else resolve(result);
+    }
+  );
+
+  stream.end(file.buffer);
+});
+
+module.exports = { cloudinary, upload, uploadImage };

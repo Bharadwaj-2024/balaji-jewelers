@@ -31,7 +31,7 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
     try {
       const stored = localStorage.getItem('bj_wishlist');
       setIds(stored ? JSON.parse(stored) : []);
-    } catch (_) {
+    } catch {
       setIds([]);
     }
     setReady(true);

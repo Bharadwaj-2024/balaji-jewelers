@@ -25,6 +25,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <body>
+        {/* Providers are nested once here so every page can share user, cart,
+            and wishlist state without passing props through every component. */}
         <AuthProvider>
           <CartProvider>
             <WishlistProvider>

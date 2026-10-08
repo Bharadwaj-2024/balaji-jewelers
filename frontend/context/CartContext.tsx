@@ -27,6 +27,8 @@ type Action =
   | { type: 'HYDRATE'; payload: CartItem[] };
 
 function reducer(state: CartState, action: Action): CartState {
+  // The reducer is the single place where cart transitions happen. Keeping
+  // these operations here makes buttons/components predictable and testable.
   switch (action.type) {
     case 'HYDRATE': return { items: action.payload };
     case 'ADD': {
@@ -73,7 +75,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     try {
       const stored = localStorage.getItem('bj_cart');
       dispatch({ type: 'HYDRATE', payload: stored ? JSON.parse(stored) : [] });
-    } catch (_) {
+    } catch {
       dispatch({ type: 'HYDRATE', payload: [] });
     }
     setReady(true);

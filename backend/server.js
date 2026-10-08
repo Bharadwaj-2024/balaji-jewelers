@@ -87,7 +87,7 @@ app.get('/health', async (req, res) => {
     const pool = require('./src/config/db');
     await pool.query('SELECT 1');
     res.json({ status: 'OK', database: 'connected', timestamp: new Date() });
-  } catch (_) {
+  } catch {
     res.status(503).json({ status: 'DEGRADED', database: 'disconnected', timestamp: new Date() });
   }
 });

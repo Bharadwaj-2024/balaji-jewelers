@@ -61,7 +61,7 @@ const optionalAuth = async (req, res, next) => {
       const [rows] = await pool.execute('SELECT id, name, email, role FROM users WHERE id = ?', [decoded.id]);
       if (rows.length) req.user = rows[0];
     }
-  } catch (_) { /* silent */ }
+  } catch { /* Invalid optional credentials are intentionally ignored. */ }
   next();
 };
 

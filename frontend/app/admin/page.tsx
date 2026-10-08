@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth }   from '@/context/AuthContext';
-import { adminAPI, productsAPI, ordersAPI, goldRatesAPI, categoriesAPI, formatPrice } from '@/lib/api';
+import { adminAPI, productsAPI, ordersAPI, goldRatesAPI, formatPrice } from '@/lib/api';
 import toast from 'react-hot-toast';
 
 type Tab = 'overview'|'products'|'orders'|'gold'|'users';
@@ -16,22 +16,20 @@ export default function AdminPage() {
   const [products, setProducts] = useState<any[]>([]);
   const [orders, setOrders]   = useState<any[]>([]);
   const [users, setUsers]     = useState<any[]>([]);
-  const [categories, setCategories] = useState<any[]>([]);
   const [rates, setRates]     = useState<any>(null);
   const [newRates, setNewRates] = useState({ rate_22k:'', rate_18k:'', rate_14k:'' });
   const [loading, setLoading] = useState(false);
 
   const loadData = useCallback(async () => {
     try {
-      const [s, p, o, u, c, r] = await Promise.all([
+      const [s, p, o, u, r] = await Promise.all([
         adminAPI.stats(), productsAPI.getAll({ limit: 50 }), ordersAPI.getAll(),
-        adminAPI.users(), categoriesAPI.get(), goldRatesAPI.get(),
+        adminAPI.users(), goldRatesAPI.get(),
       ]);
       setStats(s.data.data);
       setProducts(p.data.data || []);
       setOrders(o.data.data || []);
       setUsers(u.data.data || []);
-      setCategories(c.data.data || []);
       setRates(r.data.data);
       setNewRates({ rate_22k: r.data.data?.rate_22k, rate_18k: r.data.data?.rate_18k, rate_14k: r.data.data?.rate_14k });
     } catch { toast.error('Failed to load data'); }
@@ -114,7 +112,7 @@ export default function AdminPage() {
                 ['Revenue', formatPrice(stats.revenue), '💰', '#D4EDDA','#155724'],
                 ['Products', stats.products.total, '💍', '#FFF3CD','#856404'],
                 ['Customers', stats.users, '👥', '#F3E5F5','#6A1B9A'],
-              ].map(([label,val,icon,bg,txt])=>(
+              ].map(([label,val,icon,,txt])=>(
                 <div key={String(label)} className="bg-white p-5 rounded-sm shadow-sm border-l-4" style={{borderColor:String(txt)}}>
                   <div className="text-2xl mb-2">{icon}</div>
                   <div className="text-2xl font-playfair font-bold">{val}</div>

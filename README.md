@@ -16,6 +16,10 @@ balaji-jewellers/
 └── README.md
 ```
 
+For a detailed, file-by-file reading order and an explanation of how a browser
+request travels through the frontend, API, controllers, and database, read the
+[Project Guide](./PROJECT_GUIDE.md).
+
 ---
 
 ## ✅ Features
@@ -59,8 +63,8 @@ balaji-jewellers/
 From the project root, install everything once:
 
 ```bash
-npm install
-npm run setup
+npm ci
+npm run install:all
 ```
 
 After configuring `backend/.env` and `frontend/.env.local`, start both services in one terminal:
@@ -72,8 +76,7 @@ npm run dev
 The terminal labels backend logs as `API` and frontend logs as `WEB`. Press `Ctrl+C` once to stop both.
 
 ### 1. Prerequisites
-
-- Node.js ≥ 18
+- Node.js ≥ 20.19
 - MySQL 8+
 - Cloudinary account (free)
 
@@ -99,7 +102,7 @@ This creates all tables and inserts seed data including:
 
 ```bash
 cd backend
-npm install
+ npm ci
 cp .env.example .env
 # Edit .env with your values
 npm run dev
@@ -126,7 +129,7 @@ API runs at: `http://localhost:5000`
 
 ```bash
 cd frontend
-npm install
+ npm ci
 cp .env.example .env.local
 # Edit .env.local
 npm run dev

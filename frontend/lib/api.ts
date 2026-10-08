@@ -22,6 +22,8 @@ api.interceptors.response.use(
 
 export default api;
 
+// Each object below groups frontend calls by backend route prefix. Components
+// use these helpers instead of constructing URLs or Axios requests themselves.
 // ── API helpers ────────────────────────────────────────────
 
 export const authAPI = {
