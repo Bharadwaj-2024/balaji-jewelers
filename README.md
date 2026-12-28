@@ -52,7 +52,7 @@ request travels through the frontend, API, controllers, and database, read the
 | bcrypt password hashing (salt 12) | ✅ |
 | Rate limiting (express-rate-limit) | ✅ |
 | MySQL prepared statements | ✅ |
-| Cloudinary image upload | ✅ |
+| Cloudflare R2 product image upload | ✅ |
 
 ---
 
@@ -78,7 +78,7 @@ The terminal labels backend logs as `API` and frontend logs as `WEB`. Press `Ctr
 ### 1. Prerequisites
 - Node.js ≥ 20.19
 - MySQL 8+
-- Cloudinary account (free)
+- Cloudflare account with an R2 bucket for product photos
 
 ---
 
@@ -115,11 +115,15 @@ DB_USER=root
 DB_PASS=your_password
 DB_NAME=balaji_jewellers
 JWT_SECRET=your_32_char_secret_key_here
-CLOUDINARY_CLOUD_NAME=your_cloud_name
-CLOUDINARY_API_KEY=your_api_key
-CLOUDINARY_API_SECRET=your_api_secret
+R2_ACCOUNT_ID=your_cloudflare_account_id
+R2_ACCESS_KEY_ID=your_r2_access_key_id
+R2_SECRET_ACCESS_KEY=your_r2_secret_access_key
+R2_BUCKET=your_r2_bucket_name
+R2_PUBLIC_BASE_URL=https://your-public-bucket-domain
 FRONTEND_URL=http://localhost:3000
 ```
+
+The backend uploads product images to Cloudflare R2 using an R2 API token. Configure a public bucket URL or custom domain for reading product images, and scope the token to the product image bucket with object read/write permissions. Keep R2 credentials private and never add them to frontend environment variables. Set `NEXT_PUBLIC_R2_PUBLIC_BASE_URL` in the frontend environment to the same public base URL.
 
 API runs at: `http://localhost:5000`
 
@@ -212,8 +216,10 @@ Add your env vars in Vercel dashboard.
 - Engine: MySQL 8.0
 - Update `DB_HOST` in backend `.env` to RDS endpoint
 
-### Images (Cloudinary — already integrated)
-- Upload images through Admin dashboard → Products → Upload Images
+### Images (Cloudflare R2)
+- Upload images through Admin dashboard → Products → Add Product.
+- Product image files are stored in the R2 bucket; MySQL stores their URLs.
+- Configure the bucket for public reads so product photos can be displayed in the storefront.
 
 ---
 
@@ -249,7 +255,7 @@ Add your env vars in Vercel dashboard.
 | Backend | Node.js, Express.js |
 | Database | MySQL 8 (mysql2) |
 | Auth | JWT (jsonwebtoken + bcrypt) |
-| Images | Cloudinary |
+| Images | Cloudflare R2 |
 | Deployment | Vercel (FE) + AWS EC2/RDS (BE) |
 
 ---

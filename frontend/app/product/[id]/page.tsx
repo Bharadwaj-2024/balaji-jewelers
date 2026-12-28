@@ -62,14 +62,17 @@ export default function ProductDetailPage() {
   );
   if (!product) return null;
 
-  const price   = rates ? calcProductPrice(product.gold_weight, product.purity, product.making_charges, rates) : product.price;
-  const goldCost = rates ? Math.round(product.gold_weight * (product.purity==='22k'?rates.rate_22k:product.purity==='18k'?rates.rate_18k:rates.rate_14k)) : 0;
-  const gst     = Math.round(price * 0.03);
-  const inCart  = isInCart(product.id);
-  const inWish  = isWished(product.id);
-  const skuCode = `BJ${String(product.id).padStart(4,'0')}`;
-  const waMsg   = encodeURIComponent(`Hi, I'm interested in ${product.name} (SKU: ${skuCode}) priced at ${formatPrice(price+gst)} from Balaji Jewellers.`);
-  const waNum   = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || '919876543210';
+  const activeRate = rates
+    ? (product.purity === '22k' ? rates.rate_22k : product.purity === '18k' ? rates.rate_18k : rates.rate_14k)
+    : 0;
+  const price    = rates ? calcProductPrice(product.gold_weight, product.purity, product.making_charges, rates) : product.price;
+  const goldCost = rates ? Math.round(product.gold_weight * activeRate) : 0;
+  const gst      = Math.round(price * 0.03);
+  const inCart   = isInCart(product.id);
+  const inWish   = isWished(product.id);
+  const skuCode  = `BJ${String(product.id).padStart(4,'0')}`;
+  const waMsg    = encodeURIComponent(`Hi, I'm interested in ${product.name} (SKU: ${skuCode}) priced at ${formatPrice(price+gst)} from Balaji Jewellers.`);
+  const waNum    = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || '919876543210';
 
   const handleAddCart = () => {
     if (!inCart) {
@@ -90,11 +93,11 @@ export default function ProductDetailPage() {
   };
 
   const tabContent: Record<string, React.ReactNode> = {
-    description: <p className="text-gray-500 leading-relaxed max-w-2xl" style={{fontFamily:'Cormorant Garamond,serif',fontSize:17}}>{product.description}</p>,
+    description: <p className="text-gray-600 leading-relaxed max-w-2xl font-cormorant text-[18px]">{product.description}</p>,
     details: (
-      <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-        {[['Gold Purity', product.purity?.toUpperCase()+' BIS'],['Gross Weight',product.gold_weight+'g'],['Making Charges',formatPrice(product.making_charges)],['Occasion',product.occasion||'—'],['SKU',skuCode],['Hallmark','BIS Certified'],['Category',product.category_name||'—'],['Stock',product.stock_quantity+' available']].map(([k,v])=>(
-          <div key={k} className="p-4 bg-champ rounded-sm">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        {[['Gold Purity', product.purity?.toUpperCase()+' BIS'],['Gross Weight',product.gold_weight+'g'],['Making Charges',formatPrice(product.making_charges)],['Occasion',product.occasion||'—'],['SKU',skuCode],['Hallmark','BIS 916 Certified'],['Category',product.category_name||'—'],['Stock',product.stock_quantity+' available']].map(([k,v])=>(
+          <div key={k} className="p-4 bg-white border border-gold/20 rounded-sm">
             <div className="text-[10px] text-gray-400 tracking-[1px] uppercase mb-1">{k}</div>
             <div className="font-semibold text-black text-sm">{v}</div>
           </div>
@@ -102,7 +105,7 @@ export default function ProductDetailPage() {
       </div>
     ),
     care: (
-      <ul className="space-y-3 text-gray-500" style={{fontFamily:'Cormorant Garamond,serif',fontSize:16}}>
+      <ul className="space-y-3 text-gray-600 font-cormorant text-[17px]">
         {['Store in the provided velvet pouch or box when not in use.','Avoid contact with perfumes, chemicals, and household cleaners.','Clean gently with a soft, lint-free cloth.','Remove before swimming, bathing, or exercising.','Get professional cleaning and polishing every 6–12 months.'].map(t=>(
           <li key={t} className="flex gap-3"><span className="text-gold mt-0.5">✦</span>{t}</li>
         ))}
@@ -112,7 +115,7 @@ export default function ProductDetailPage() {
       <div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-8">
           {reviews.map(r=>(
-            <div key={r.id} className="p-5 border border-gold/20 rounded-sm">
+            <div key={r.id} className="p-5 bg-white border border-gold/20 rounded-sm">
               <div className="flex gap-3 mb-3 items-center">
                 <div className="w-9 h-9 rounded-full bg-gold flex items-center justify-center font-playfair font-bold text-black text-sm">
                   {r.user_name?.[0]}
@@ -122,7 +125,7 @@ export default function ProductDetailPage() {
                   <div className="flex gap-0.5">{Array.from({length:5},(_,i)=><svg key={i} width="12" height="12" viewBox="0 0 24 24" fill={i<r.rating?'#C9A84C':'none'} stroke={i<r.rating?'#C9A84C':'#ddd'} strokeWidth="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>)}</div>
                 </div>
               </div>
-              <p className="text-gray-500 text-sm leading-relaxed">{r.comment}</p>
+              <p className="text-gray-600 text-sm leading-relaxed">{r.comment}</p>
             </div>
           ))}
           {reviews.length===0&&<p className="text-gray-400 col-span-2">No reviews yet. Be the first to review!</p>}
@@ -148,9 +151,9 @@ export default function ProductDetailPage() {
   };
 
   return (
-    <div className="max-w-[1200px] mx-auto px-7 py-8">
+    <div className="max-w-[1200px] mx-auto px-5 sm:px-7 py-8">
       {/* Breadcrumb */}
-      <div className="flex gap-2 text-[12px] text-gray-400 mb-6">
+      <div className="flex flex-wrap gap-2 text-[12px] text-gray-400 mb-6">
         <Link href="/" className="hover:text-gold">Home</Link>
         <span>/</span>
         <Link href={`/products?category=${product.category_id}`} className="hover:text-gold">{product.category_name}</Link>
@@ -158,27 +161,27 @@ export default function ProductDetailPage() {
         <span className="text-black">{product.name}</span>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-12 mb-14">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-10 lg:gap-12 mb-14">
         {/* Gallery */}
         <div>
-          <div className="img-zoom aspect-square border border-gold/15 rounded-sm overflow-hidden relative mb-3">
+          <div className="img-zoom aspect-square border border-gold/20 rounded-sm overflow-hidden relative mb-3 bg-white shadow-sm">
             {mainImg
-              ? <Image src={mainImg} alt={product.name} fill className="object-cover" />
-              : <div className="w-full h-full bg-champ flex items-center justify-center text-7xl">💍</div>}
+              ? <Image src={mainImg} alt={product.name} fill sizes="(max-width: 768px) 100vw, 50vw" priority className="object-cover" />
+              : <div className="w-full h-full bg-champ flex items-center justify-center text-7xl text-gold/40">✦</div>}
           </div>
-          <div className="flex gap-2">
+          <div className="flex gap-2.5 overflow-x-auto pb-1">
             {(product.images || []).map((img: any, i: number) => (
-              <div key={i} onClick={() => setMainImg(img.image_url)}
-                className={`w-16 aspect-square relative overflow-hidden cursor-pointer border-2 rounded-sm transition-colors ${mainImg===img.image_url?'border-gold':'border-transparent'}`}>
-                <Image src={img.image_url} alt="" fill className="object-cover" />
-              </div>
+              <button key={i} onClick={() => setMainImg(img.image_url)}
+                className={`w-16 h-16 flex-shrink-0 relative overflow-hidden cursor-pointer border-2 rounded-sm transition-all ${mainImg===img.image_url?'border-gold shadow-sm':'border-transparent opacity-70 hover:opacity-100'}`}>
+                <Image src={img.image_url} alt="" fill sizes="64px" className="object-cover" />
+              </button>
             ))}
           </div>
         </div>
 
         {/* Info */}
         <div>
-          <div className="text-[11px] text-gold tracking-[2px] uppercase mb-2">{product.category_name} · {skuCode}</div>
+          <div className="text-[11px] text-gold-dark tracking-[2px] uppercase mb-2 font-medium">{product.category_name} · {skuCode}</div>
           <h1 className="font-playfair text-2xl md:text-3xl font-bold leading-snug mb-3">{product.name}</h1>
 
           {/* Rating summary */}
@@ -190,22 +193,31 @@ export default function ProductDetailPage() {
           <div className="gold-line mb-5" />
 
           {/* Price breakdown */}
-          <div className="bg-champ p-5 rounded-sm mb-5">
-            <div className="text-[10px] text-gray-400 tracking-[1px] uppercase mb-3">Price Breakdown</div>
-            {[[`Gold Cost (${product.gold_weight}g × ${formatPrice(rates?.rate_22k||0)})`, formatPrice(goldCost)],['Making Charges', formatPrice(product.making_charges)],['GST (3%)', formatPrice(gst)]].map(([k,v])=>(
-              <div key={k} className="flex justify-between text-[13px] text-gray-500 mb-1.5"><span>{k}</span><span>{v}</span></div>
+          <div className="bg-white border border-gold/25 p-5 rounded-sm mb-5 shadow-xs">
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-[10px] text-gray-400 tracking-[1.5px] uppercase font-semibold">Transparent Price Breakdown</span>
+              <span className="text-[10px] text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full font-medium">
+                Live {product.purity?.toUpperCase()} Rate
+              </span>
+            </div>
+            {[
+              [`Gold Cost (${product.gold_weight}g × ${formatPrice(activeRate)}/g)`, formatPrice(goldCost)],
+              ['Making Charges', formatPrice(product.making_charges)],
+              ['GST (3%)', formatPrice(gst)],
+            ].map(([k,v])=>(
+              <div key={k} className="flex justify-between text-[13px] text-gray-600 mb-1.5"><span>{k}</span><span className="font-medium">{v}</span></div>
             ))}
-            <div className="gold-line my-2" />
-            <div className="flex justify-between font-playfair text-lg font-bold">
+            <div className="gold-line my-2.5" />
+            <div className="flex justify-between items-baseline font-playfair text-xl font-bold">
               <span>Total Price</span>
-              <span className="text-gold">{formatPrice(price+gst)}</span>
+              <span className="text-gold-dark">{formatPrice(price+gst)}</span>
             </div>
           </div>
 
           {/* Details grid */}
           <div className="grid grid-cols-2 gap-2.5 mb-5">
             {[['Purity',product.purity?.toUpperCase()+' BIS'],['Weight',product.gold_weight+'g'],['Occasion',product.occasion||'—'],['Stock',product.stock_quantity+' available']].map(([k,v])=>(
-              <div key={k} className="p-3 border border-gold/20 rounded-sm">
+              <div key={k} className="p-3 bg-white border border-gold/20 rounded-sm">
                 <div className="text-[10px] text-gray-400 tracking-[1px] uppercase mb-0.5">{k}</div>
                 <div className="font-semibold text-sm">{v}</div>
               </div>
@@ -219,7 +231,7 @@ export default function ProductDetailPage() {
               <div className="flex flex-wrap gap-2">
                 {['10','11','12','13','14','15','16','17','18'].map(s => (
                   <button key={s} onClick={() => setRingSize(s)}
-                    className={`w-9 h-9 text-[12px] border-[1.5px] rounded-sm transition-all ${ringSize===s ? 'border-gold bg-gold text-black font-bold' : 'border-gray-200 text-gray-600 hover:border-gold'}`}>
+                    className={`w-9 h-9 text-[12px] border-[1.5px] rounded-sm transition-all ${ringSize===s ? 'border-gold bg-gold text-black font-bold' : 'bg-white border-gray-200 text-gray-600 hover:border-gold'}`}>
                     {s}
                   </button>
                 ))}
@@ -230,20 +242,27 @@ export default function ProductDetailPage() {
           {/* Action buttons */}
           <div className="grid grid-cols-2 gap-3 mb-3">
             <button onClick={handleAddCart} disabled={product.stock_quantity < 1} className={`${inCart?'btn-black':'btn-gold'} py-4 text-[13px] font-bold tracking-wide rounded-sm disabled:opacity-50 ${inCart?'text-white':'text-black'}`}>
-              {product.stock_quantity < 1 ? 'Out of Stock' : inCart ? '✓ Added to Cart' : '🛒 Add to Cart'}
+              {product.stock_quantity < 1 ? 'Out of Stock' : inCart ? '✓ Added to Cart' : 'Add to Cart'}
             </button>
             <button onClick={() => { handleAddCart(); router.push('/checkout'); }} disabled={product.stock_quantity < 1} className="btn-black py-4 text-white text-[13px] font-semibold tracking-wide rounded-sm disabled:opacity-50">
-              ⚡ Buy Now
+              Buy Now →
             </button>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3 mb-5">
             <a href={`https://wa.me/${waNum}?text=${waMsg}`} target="_blank" rel="noopener noreferrer">
-              <button className="btn-wa w-full py-3.5 text-[12px] font-semibold rounded-sm">💚 WhatsApp Order</button>
+              <button className="btn-wa w-full py-3.5 text-[12px] font-semibold rounded-sm">WhatsApp Order</button>
             </a>
             <button onClick={() => toggle(product.id)}
-              className={`py-3.5 border-[1.5px] text-[12px] font-medium rounded-sm transition-all ${inWish?'border-gold bg-amber-50 text-gold':'border-gray-200 text-gray-600 hover:border-gold'}`}>
+              className={`py-3.5 border-[1.5px] text-[12px] font-medium rounded-sm transition-all ${inWish?'border-gold bg-amber-50 text-gold-dark':'bg-white border-gray-200 text-gray-600 hover:border-gold'}`}>
               {inWish ? '♥ Wishlisted' : '♡ Add to Wishlist'}
             </button>
+          </div>
+
+          {/* Mini trust strip */}
+          <div className="grid grid-cols-3 gap-2 pt-4 border-t border-gold/15 text-center text-[11px] text-gray-500">
+            <div><span className="text-gold block text-sm">✦</span>BIS 916 Certified</div>
+            <div><span className="text-gold block text-sm">✦</span>Insured Delivery</div>
+            <div><span className="text-gold block text-sm">✦</span>7-Day Returns</div>
           </div>
         </div>
       </div>

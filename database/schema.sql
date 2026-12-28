@@ -11,7 +11,8 @@ CREATE TABLE users (
   id          INT AUTO_INCREMENT PRIMARY KEY,
   name        VARCHAR(100) NOT NULL,
   email       VARCHAR(150) UNIQUE NOT NULL,
-  password    VARCHAR(255) NOT NULL,
+  password    VARCHAR(255),
+  google_id   VARCHAR(255) UNIQUE,
   phone       VARCHAR(15),
   role        ENUM('user','admin') DEFAULT 'user',
   created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -181,11 +182,16 @@ CREATE TABLE coupons (
 );
 
 -- Indexes
-CREATE INDEX idx_products_category  ON products(category_id);
-CREATE INDEX idx_products_featured  ON products(is_featured);
-CREATE INDEX idx_order_items_order  ON order_items(order_id);
-CREATE INDEX idx_reviews_product    ON reviews(product_id);
-CREATE INDEX idx_cart_items_cart    ON cart_items(cart_id);
+CREATE INDEX idx_products_category        ON products(category_id);
+CREATE INDEX idx_products_featured        ON products(is_featured, created_at);
+CREATE INDEX idx_products_new             ON products(is_new, created_at);
+CREATE INDEX idx_products_purity_occasion ON products(purity, occasion);
+CREATE INDEX idx_product_images_lookup    ON product_images(product_id, is_primary, sort_order);
+CREATE INDEX idx_orders_user_created      ON orders(user_id, created_at);
+CREATE INDEX idx_orders_status_created    ON orders(status, created_at);
+CREATE INDEX idx_order_items_order        ON order_items(order_id);
+CREATE INDEX idx_reviews_product          ON reviews(product_id);
+CREATE INDEX idx_cart_items_cart          ON cart_items(cart_id);
 
 -- ======================== SEED DATA ========================
 
@@ -215,7 +221,7 @@ INSERT INTO products (name, category_id, price, gold_weight, purity, making_char
 
 -- Admin user — password: Admin@123 (bcrypt hash)
 INSERT INTO users (name, email, password, phone, role) VALUES
-  ('Admin', 'admin@balajijewellers.com', '$2b$12$PcF.6wJai1Lpfirkb.s7Ieo99jy6JhFn2MDF4SfG0g2UgmvETscwm', '9876543210', 'admin');
+  ('Admin', 'admin@balajijewellers.com', '$2b$12$.6JjPgTj7DEOx8PLGbPqWuf32hMQV3D9BXH/ojzOfNPpw0Vckp62C', '9876543210', 'admin');
 
 INSERT INTO coupons (code, discount_type, discount_value, min_order) VALUES
   ('BALAJI10',  'percent', 10,  10000),

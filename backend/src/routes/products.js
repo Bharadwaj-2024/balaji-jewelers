@@ -2,7 +2,7 @@
 const router = require('express').Router();
 const c      = require('../controllers/productController');
 const { protect, adminOnly } = require('../middleware/auth');
-const { upload }  = require('../config/cloudinary');
+const { upload } = require('../config/r2');
 const { asyncHandler } = require('../middleware/errorHandler');
 
 // Browsing is public; create/update/delete and image management are admin-only.

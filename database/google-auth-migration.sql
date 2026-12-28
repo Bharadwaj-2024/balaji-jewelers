@@ -1,0 +1,3 @@
+ALTER TABLE users
+  MODIFY password VARCHAR(255) NULL,
+  ADD COLUMN google_id VARCHAR(255) NULL UNIQUE AFTER password;

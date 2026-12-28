@@ -1,16 +1,65 @@
 'use client';
 // app/auth/page.tsx
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import Script from 'next/script';
 import { useRouter } from 'next/navigation';
 import { useAuth }   from '@/context/AuthContext';
 import toast from 'react-hot-toast';
+
+declare global {
+  interface Window {
+    google?: {
+      accounts?: {
+        id?: {
+          initialize: (options: {
+            client_id: string;
+            callback: (response: { credential: string }) => void;
+          }) => void;
+          renderButton: (
+            parent: HTMLElement,
+            options: { theme: string; size: string; width: number; text: string }
+          ) => void;
+        };
+      };
+    };
+  }
+}
 
 export default function AuthPage() {
   const [mode,     setMode]     = useState<'login'|'register'>('login');
   const [loading,  setLoading]  = useState(false);
   const [form,     setForm]     = useState({ name:'', email:'', password:'', phone:'' });
-  const { login, register }     = useAuth();
+  const { login, register, googleLogin } = useAuth();
+  const googleButtonRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
+
+  const initializeGoogle = () => {
+    const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
+    if (!clientId || !window.google?.accounts?.id || !googleButtonRef.current) return;
+
+    window.google.accounts.id.initialize({
+      client_id: clientId,
+      callback: async (response) => {
+        setLoading(true);
+        try {
+          await googleLogin(response.credential);
+          toast.success('Signed in with Google!');
+          router.push('/');
+        } catch (err: any) {
+          toast.error(err.response?.data?.message || 'Google sign-in failed');
+        } finally {
+          setLoading(false);
+        }
+      },
+    });
+    googleButtonRef.current.innerHTML = '';
+    window.google.accounts.id.renderButton(googleButtonRef.current, {
+      theme: 'outline',
+      size: 'large',
+      width: 372,
+      text: mode === 'login' ? 'signin_with' : 'signup_with',
+    });
+  };
 
   const set = (k: string, v: string) => setForm(p => ({ ...p, [k]: v }));
 
@@ -37,6 +86,11 @@ export default function AuthPage() {
 
   return (
     <div className="min-h-[80vh] flex items-center justify-center px-4 py-16 bg-ivory">
+      <Script
+        src="https://accounts.google.com/gsi/client"
+        strategy="afterInteractive"
+        onLoad={initializeGoogle}
+      />
       <div className="w-full max-w-[420px]">
         {/* Header */}
         <div className="text-center mb-8">
@@ -52,6 +106,20 @@ export default function AuthPage() {
 
         {/* Card */}
         <div className="bg-white p-8 shadow-sm rounded-sm border border-gold/10">
+          {process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID && (
+            <>
+              <div
+                ref={googleButtonRef}
+                className="flex justify-center mb-5"
+                aria-label="Continue with Google"
+              />
+              <div className="flex items-center gap-3 mb-5">
+                <div className="h-px flex-1 bg-gray-200" />
+                <span className="text-[11px] text-gray-400 tracking-wide">OR</span>
+                <div className="h-px flex-1 bg-gray-200" />
+              </div>
+            </>
+          )}
           <form onSubmit={handleSubmit} className="space-y-4">
             {mode === 'register' && (
               <div>

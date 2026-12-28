@@ -1,5 +1,11 @@
 // src/controllers/cartController.js
 const pool = require('../config/db');
+const {
+  getLatestGoldRates,
+  invalidateGoldRatesCache,
+  getCachedCategories,
+  invalidateCategoriesCache,
+} = require('../config/cache');
 
 exports.getCart = async (req, res) => {
   const [cart] = await pool.execute('SELECT id FROM cart WHERE user_id = ?', [req.user.id]);
@@ -162,18 +168,10 @@ exports.addReview = async (req, res) => {
 // ─────────────────────────────────────────────────────────
 // GOLD RATES
 // ─────────────────────────────────────────────────────────
-let cachedRates = null;
-let cacheExpiry = 0;
-
 exports.getGoldRates = async (req, res) => {
-  const now = Date.now();
-  if (cachedRates && now < cacheExpiry) {
-    return res.json({ success: true, data: cachedRates, cached: true });
-  }
-  const [rows] = await pool.execute('SELECT * FROM gold_rates ORDER BY id DESC LIMIT 1');
-  cachedRates = rows[0] || null;
-  cacheExpiry = now + 60 * 60 * 1000; // 1 hour
-  res.json({ success: true, data: cachedRates });
+  const { data, cached } = await getLatestGoldRates();
+  res.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=600');
+  res.json({ success: true, data, cached });
 };
 
 exports.updateGoldRates = async (req, res) => {
@@ -187,7 +185,7 @@ exports.updateGoldRates = async (req, res) => {
     'INSERT INTO gold_rates (rate_22k, rate_18k, rate_14k, updated_by) VALUES (?, ?, ?, ?)',
     [rate_22k, rate_18k, rate_14k, req.user.id]
   );
-  cachedRates = null; // Bust cache
+  invalidateGoldRatesCache();
   res.json({ success: true, message: 'Gold rates updated.' });
 };
 
@@ -235,13 +233,13 @@ exports.deleteAddress = async (req, res) => {
 // ADMIN OVERVIEW
 // ─────────────────────────────────────────────────────────
 exports.getAdminStats = async (req, res) => {
-  const [[orders]]   = await pool.execute("SELECT COUNT(*) AS total, SUM(CASE WHEN status='pending' THEN 1 ELSE 0 END) AS pending FROM orders");
-  const [[revenue]]  = await pool.execute("SELECT COALESCE(SUM(total_amount),0) AS total FROM orders WHERE payment_status='paid'");
-  const [[products]] = await pool.execute("SELECT COUNT(*) AS total, SUM(CASE WHEN stock_quantity=0 THEN 1 ELSE 0 END) AS out_of_stock FROM products");
-  const [[users]]    = await pool.execute("SELECT COUNT(*) AS total FROM users WHERE role='user'");
-  const [recentOrders] = await pool.execute(
-    "SELECT o.id, u.name AS user_name, o.total_amount, o.status, o.created_at FROM orders o JOIN users u ON u.id=o.user_id ORDER BY o.created_at DESC LIMIT 5"
-  );
+  const [[[orders]], [[revenue]], [[products]], [[users]], [recentOrders]] = await Promise.all([
+    pool.execute("SELECT COUNT(*) AS total, SUM(CASE WHEN status='pending' THEN 1 ELSE 0 END) AS pending FROM orders"),
+    pool.execute("SELECT COALESCE(SUM(total_amount),0) AS total FROM orders WHERE payment_status='paid'"),
+    pool.execute("SELECT COUNT(*) AS total, SUM(CASE WHEN stock_quantity=0 THEN 1 ELSE 0 END) AS out_of_stock FROM products"),
+    pool.execute("SELECT COUNT(*) AS total FROM users WHERE role='user'"),
+    pool.execute("SELECT o.id, u.name AS user_name, o.total_amount, o.status, o.created_at FROM orders o JOIN users u ON u.id=o.user_id ORDER BY o.created_at DESC LIMIT 5"),
+  ]);
   res.json({
     success: true,
     data: {
@@ -261,15 +259,15 @@ exports.getAdminUsers = async (req, res) => {
 
 // CATEGORIES
 exports.getCategories = async (req, res) => {
-  const [rows] = await pool.execute(
-    'SELECT c.*, COUNT(p.id) AS product_count FROM categories c LEFT JOIN products p ON p.category_id = c.id GROUP BY c.id'
-  );
-  res.json({ success: true, data: rows });
+  const { data, cached } = await getCachedCategories();
+  res.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=600');
+  res.json({ success: true, data, cached });
 };
 
 exports.createCategory = async (req, res) => {
   const { name, description, image_url } = req.body;
   const [result] = await pool.execute('INSERT INTO categories (name, description, image_url) VALUES (?,?,?)', [name, description || null, image_url || null]);
+  invalidateCategoriesCache();
   res.status(201).json({ success: true, message: 'Category created.', categoryId: result.insertId });
 };
 

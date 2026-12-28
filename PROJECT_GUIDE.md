@@ -34,7 +34,7 @@ balaji-jewellers/
 ├── backend/
 │   ├── server.js                 # Starts Express and registers middleware/routes
 │   └── src/
-│       ├── config/               # Database and Cloudinary setup
+│       ├── config/               # Database and Cloudflare R2 setup
 │       ├── controllers/          # Business logic and SQL queries
 │       ├── middleware/           # Authentication and error handling
 │       └── routes/               # Maps HTTP URLs to controller functions
@@ -185,7 +185,7 @@ The root command starts both applications:
 
 Before starting the backend, copy `backend/.env.example` to `backend/.env`.
 Before starting the frontend, copy `frontend/.env.example` to
-`frontend/.env.local`. Never commit real passwords, JWT secrets, or Cloudinary
+`frontend/.env.local`. Never commit real passwords, JWT secrets, or R2
 credentials.
 
 ## 7. A simple change checklist

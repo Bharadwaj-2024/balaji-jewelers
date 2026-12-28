@@ -1,6 +1,6 @@
 'use client';
 // context/CartContext.tsx
-import { createContext, useContext, useEffect, useReducer, useState, ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, ReactNode } from 'react';
 import toast from 'react-hot-toast';
 import { cartAPI } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
@@ -27,8 +27,6 @@ type Action =
   | { type: 'HYDRATE'; payload: CartItem[] };
 
 function reducer(state: CartState, action: Action): CartState {
-  // The reducer is the single place where cart transitions happen. Keeping
-  // these operations here makes buttons/components predictable and testable.
   switch (action.type) {
     case 'HYDRATE': return { items: action.payload };
     case 'ADD': {
@@ -62,6 +60,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(reducer, { items: [] });
   const [ready, setReady] = useState(false);
   const { user, loading: authLoading } = useAuth();
+  const itemsRef = useRef<CartItem[]>(state.items);
+  useEffect(() => {
+    itemsRef.current = state.items;
+  }, [state.items]);
 
   useEffect(() => {
     if (authLoading) return;
@@ -85,10 +87,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
     if (ready && !user) localStorage.setItem('bj_cart', JSON.stringify(state.items));
   }, [state.items, ready, user]);
 
-  const refreshServerCart = () => cartAPI.get()
-    .then(({ data }) => dispatch({ type: 'HYDRATE', payload: data.data?.items || [] }));
+  const refreshServerCart = useCallback(() => cartAPI.get()
+    .then(({ data }) => dispatch({ type: 'HYDRATE', payload: data.data?.items || [] })), []);
 
-  const addItem = (item: Omit<CartItem, 'quantity'>) => {
+  const addItem = useCallback((item: Omit<CartItem, 'quantity'>) => {
     dispatch({ type: 'ADD', payload: { ...item, quantity: 1 } });
     toast.success(`${item.name} added to cart!`);
     if (user) {
@@ -99,10 +101,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
           toast.error(error.response?.data?.message || 'Could not update your cart');
         });
     }
-  };
+  }, [user, refreshServerCart]);
 
-  const removeItem = (productId: number) => {
-    const item = state.items.find(i => i.product_id === productId);
+  const removeItem = useCallback((productId: number) => {
+    const item = itemsRef.current.find(i => i.product_id === productId);
     dispatch({ type: 'REMOVE', payload: productId });
     if (user && item) {
       cartAPI.remove(item.id).catch(() => {
@@ -110,10 +112,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
         toast.error('Could not remove this item');
       });
     }
-  };
+  }, [user, refreshServerCart]);
 
-  const updateQty = (productId: number, quantity: number) => {
-    const item = state.items.find(i => i.product_id === productId);
+  const updateQty = useCallback((productId: number, quantity: number) => {
+    const item = itemsRef.current.find(i => i.product_id === productId);
     dispatch({ type: 'UPDATE', payload: { id: productId, quantity } });
     if (user && item) {
       const request = quantity < 1 ? cartAPI.remove(item.id) : cartAPI.update(item.id, quantity);
@@ -122,19 +124,34 @@ export function CartProvider({ children }: { children: ReactNode }) {
         toast.error(error.response?.data?.message || 'Could not update quantity');
       });
     }
-  };
+  }, [user, refreshServerCart]);
 
-  const clearCart = () => {
+  const clearCart = useCallback(() => {
     dispatch({ type: 'CLEAR' });
     if (user) cartAPI.clear().catch(() => {});
-  };
+  }, [user]);
 
-  const count    = state.items.reduce((s, i) => s + i.quantity, 0);
-  const subtotal = state.items.reduce((s, i) => s + i.price * i.quantity, 0);
-  const isInCart = (productId: number) => state.items.some(i => i.product_id === productId);
+  const { count, subtotal, itemIdSet } = useMemo(() => {
+    let totalCount = 0;
+    let totalSubtotal = 0;
+    const idSet = new Set<number>();
+    for (const item of state.items) {
+      totalCount += item.quantity;
+      totalSubtotal += item.price * item.quantity;
+      idSet.add(item.product_id);
+    }
+    return { count: totalCount, subtotal: totalSubtotal, itemIdSet: idSet };
+  }, [state.items]);
+
+  const isInCart = useCallback((productId: number) => itemIdSet.has(productId), [itemIdSet]);
+
+  const value = useMemo(
+    () => ({ items: state.items, count, subtotal, addItem, removeItem, updateQty, clearCart, isInCart }),
+    [state.items, count, subtotal, addItem, removeItem, updateQty, clearCart, isInCart]
+  );
 
   return (
-    <CartContext.Provider value={{ items: state.items, count, subtotal, addItem, removeItem, updateQty, clearCart, isInCart }}>
+    <CartContext.Provider value={value}>
       {children}
     </CartContext.Provider>
   );

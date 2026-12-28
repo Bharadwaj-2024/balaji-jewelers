@@ -7,6 +7,7 @@ const { asyncHandler } = require('../middleware/errorHandler');
 // Public endpoints: these are needed before a user has a valid token.
 router.post('/register',         asyncHandler(c.register));
 router.post('/login',            asyncHandler(c.login));
+router.post('/google',           asyncHandler(c.googleLogin));
 router.post('/logout',           c.logout);
 
 // Protected endpoints: `protect` loads the current user into req.user first.

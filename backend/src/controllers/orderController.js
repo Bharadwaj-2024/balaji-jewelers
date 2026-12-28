@@ -224,28 +224,33 @@ exports.updateOrderStatus = async (req, res) => {
 // GET /api/admin/orders (admin)
 exports.getAllOrders = async (req, res) => {
   const { status, page = 1, limit = 20 } = req.query;
-  const offset = (parseInt(page) - 1) * parseInt(limit);
+  const pageNumber = Math.max(1, Number.parseInt(page, 10) || 1);
+  const pageLimit  = Math.min(100, Math.max(1, Number.parseInt(limit, 10) || 20));
+  const offset = (pageNumber - 1) * pageLimit;
 
-  let conditions = ['1=1'];
-  const params   = [];
+  const conditions = ['1=1'];
+  const params     = [];
   if (status) { conditions.push('o.status = ?'); params.push(status); }
+  const whereClause = conditions.join(' AND ');
 
-  const [orders] = await pool.execute(
-    `SELECT o.*, u.name AS user_name, u.email AS user_email,
-     COUNT(oi.id) AS item_count
-     FROM orders o
-     JOIN users u ON u.id = o.user_id
-     LEFT JOIN order_items oi ON oi.order_id = o.id
-     WHERE ${conditions.join(' AND ')}
-     GROUP BY o.id
-     ORDER BY o.created_at DESC
-     LIMIT ? OFFSET ?`,
-    [...params, parseInt(limit), offset]
-  );
+  const [[orders], [[{ total }]]] = await Promise.all([
+    pool.execute(
+      `SELECT o.*, u.name AS user_name, u.email AS user_email,
+       COUNT(oi.id) AS item_count
+       FROM orders o
+       JOIN users u ON u.id = o.user_id
+       LEFT JOIN order_items oi ON oi.order_id = o.id
+       WHERE ${whereClause}
+       GROUP BY o.id
+       ORDER BY o.created_at DESC
+       LIMIT ? OFFSET ?`,
+      [...params, pageLimit, offset]
+    ),
+    pool.execute(
+      `SELECT COUNT(*) AS total FROM orders o WHERE ${whereClause}`,
+      params
+    ),
+  ]);
 
-  const [[{total}]] = await pool.execute(
-    `SELECT COUNT(*) AS total FROM orders o WHERE ${conditions.join(' AND ')}`, params
-  );
-
-  res.json({ success: true, data: orders, pagination: { total, page: parseInt(page), totalPages: Math.ceil(total / parseInt(limit)) } });
+  res.json({ success: true, data: orders, pagination: { total, page: pageNumber, totalPages: Math.ceil(total / pageLimit) } });
 };

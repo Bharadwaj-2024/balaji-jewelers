@@ -2,6 +2,7 @@
 const bcrypt = require('bcrypt');
 const jwt    = require('jsonwebtoken');
 const pool   = require('../config/db');
+const { OAuth2Client } = require('google-auth-library');
 
 const COOKIE_OPTIONS = {
   httpOnly: true,
@@ -12,6 +13,15 @@ const COOKIE_OPTIONS = {
 
 const signToken = (id) =>
   jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: process.env.JWT_EXPIRES_IN || '7d' });
+
+const googleClient = new OAuth2Client();
+
+const ensureCart = async (userId) => {
+  const [cart] = await pool.execute('SELECT id FROM cart WHERE user_id = ?', [userId]);
+  if (!cart.length) {
+    await pool.execute('INSERT INTO cart (user_id) VALUES (?)', [userId]);
+  }
+};
 
 // POST /api/auth/register
 exports.register = async (req, res) => {
@@ -62,16 +72,19 @@ exports.login = async (req, res) => {
   }
 
   const user = rows[0];
+  if (!user.password) {
+    return res.status(401).json({
+      success: false,
+      message: 'This account uses Google Sign-In. Please continue with Google.',
+    });
+  }
   const isMatch = await bcrypt.compare(password, user.password);
   if (!isMatch) {
     return res.status(401).json({ success: false, message: 'Invalid email or password.' });
   }
 
   // Ensure cart exists
-  const [cart] = await pool.execute('SELECT id FROM cart WHERE user_id = ?', [user.id]);
-  if (!cart.length) {
-    await pool.execute('INSERT INTO cart (user_id) VALUES (?)', [user.id]);
-  }
+  await ensureCart(user.id);
 
   const token = signToken(user.id);
   res.cookie('token', token, COOKIE_OPTIONS);
@@ -80,6 +93,74 @@ exports.login = async (req, res) => {
     success: true,
     message: 'Logged in successfully.',
     user: { id: user.id, name: user.name, email: user.email, role: user.role, phone: user.phone },
+  });
+};
+
+// POST /api/auth/google
+exports.googleLogin = async (req, res) => {
+  const { credential } = req.body;
+  if (!credential) {
+    return res.status(400).json({ success: false, message: 'Google credential is required.' });
+  }
+
+  if (!process.env.GOOGLE_CLIENT_ID) {
+    return res.status(503).json({
+      success: false,
+      message: 'Google Sign-In is not configured on the server.',
+    });
+  }
+
+  const ticket = await googleClient.verifyIdToken({
+    idToken: credential,
+    audience: process.env.GOOGLE_CLIENT_ID,
+  });
+  const payload = ticket.getPayload();
+
+  if (!payload?.email || payload.email_verified !== true) {
+    return res.status(401).json({
+      success: false,
+      message: 'Google account email could not be verified.',
+    });
+  }
+
+  const email = payload.email.toLowerCase();
+  const name = payload.name || email.split('@')[0];
+
+  const [existing] = await pool.execute(
+    'SELECT id, name, email, role, phone FROM users WHERE google_id = ? OR email = ?',
+    [payload.sub, email]
+  );
+
+  let user;
+  if (existing.length) {
+    user = existing[0];
+    await pool.execute(
+      'UPDATE users SET google_id = COALESCE(google_id, ?) WHERE id = ?',
+      [payload.sub, user.id]
+    );
+  } else {
+    const [result] = await pool.execute(
+      'INSERT INTO users (name, email, password, google_id) VALUES (?, ?, NULL, ?)',
+      [name, email, payload.sub]
+    );
+    user = { id: result.insertId, name, email, role: 'user', phone: null };
+  }
+
+  await ensureCart(user.id);
+
+  const token = signToken(user.id);
+  res.cookie('token', token, COOKIE_OPTIONS);
+
+  res.json({
+    success: true,
+    message: 'Logged in with Google successfully.',
+    user: {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      phone: user.phone,
+    },
   });
 };
 
@@ -121,6 +202,12 @@ exports.changePassword = async (req, res) => {
   }
 
   const [rows] = await pool.execute('SELECT password FROM users WHERE id = ?', [req.user.id]);
+  if (!rows[0].password) {
+    return res.status(400).json({
+      success: false,
+      message: 'Set a password by signing in with Google is not supported. Create a password with account recovery.',
+    });
+  }
   const isMatch = await bcrypt.compare(currentPassword, rows[0].password);
   if (!isMatch) {
     return res.status(400).json({ success: false, message: 'Current password is incorrect.' });

@@ -12,12 +12,28 @@ export default function GoldTicker() {
       .catch(() => {});
   }, []);
 
-  const text = `✦  22K Gold: ₹${Number(rates.rate_22k).toLocaleString('en-IN')}/g  |  18K Gold: ₹${Number(rates.rate_18k).toLocaleString('en-IN')}/g  |  14K Gold: ₹${Number(rates.rate_14k).toLocaleString('en-IN')}/g  |  BIS Hallmark Certified  |  Free Shipping above ₹10,000  |  WhatsApp: +91 98765 43210  |  Easy Returns · 7 Days  |  100% Authentic Gold  `;
+  const items = [
+    `22K Gold: ₹${Number(rates.rate_22k).toLocaleString('en-IN')}/g`,
+    `18K Gold: ₹${Number(rates.rate_18k).toLocaleString('en-IN')}/g`,
+    `14K Gold: ₹${Number(rates.rate_14k).toLocaleString('en-IN')}/g`,
+    'BIS 916 Hallmark Certified',
+    'Free Insured Shipping above ₹10,000',
+    '7-Day Easy Returns',
+    '100% Transparent Gold Pricing',
+  ];
+
+  const text = `✦  ${items.join('   ·   ')}   `;
 
   return (
-    <div className="bg-black text-gold text-[11px] py-[7px] overflow-hidden" style={{ fontFamily: 'Jost, sans-serif' }}>
-      <div className="ticker-wrap">
-        <span className="ticker-inner">{text}{text}</span>
+    <div className="bg-[#070707] border-b border-gold/15 text-gold text-[11px] tracking-[0.6px] py-[7px] overflow-hidden font-jost">
+      <div className="max-w-[1400px] mx-auto flex items-center">
+        <div className="hidden sm:flex items-center gap-1.5 pl-4 pr-3 bg-[#070707] z-10 flex-shrink-0 border-r border-gold/20 text-[10px] uppercase tracking-[1.5px] text-champ">
+          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+          Live Rates
+        </div>
+        <div className="ticker-wrap flex-1">
+          <span className="ticker-inner">{text}{text}</span>
+        </div>
       </div>
     </div>
   );

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth }   from '@/context/AuthContext';
 import { adminAPI, productsAPI, ordersAPI, goldRatesAPI, formatPrice } from '@/lib/api';
+import ProductCatalog from '@/components/admin/ProductCatalog';
 import toast from 'react-hot-toast';
 
 type Tab = 'overview'|'products'|'orders'|'gold'|'users';
@@ -23,7 +24,7 @@ export default function AdminPage() {
   const loadData = useCallback(async () => {
     try {
       const [s, p, o, u, r] = await Promise.all([
-        adminAPI.stats(), productsAPI.getAll({ limit: 50 }), ordersAPI.getAll(),
+        adminAPI.stats(), productsAPI.getAll({ limit: 100 }), ordersAPI.getAll(),
         adminAPI.users(), goldRatesAPI.get(),
       ]);
       setStats(s.data.data);
@@ -55,13 +56,6 @@ export default function AdminPage() {
       toast.success('Gold rates updated! Prices will refresh within 1 hour.');
     } catch { toast.error('Failed to update rates'); }
     finally { setLoading(false); }
-  };
-
-  const deleteProduct = async (id: number) => {
-    if (!confirm('Delete this product?')) return;
-    await productsAPI.delete(id);
-    setProducts(prev => prev.filter(p => p.id !== id));
-    toast.success('Product deleted');
   };
 
   const TABS: [Tab, string, string][] = [
@@ -146,38 +140,11 @@ export default function AdminPage() {
 
         {/* ── Products ── */}
         {tab === 'products' && (
-          <div>
-            <div className="flex justify-between items-center mb-7">
-              <h1 className="font-playfair text-2xl font-bold">Products ({products.length})</h1>
-            </div>
-            <div className="bg-white rounded-sm shadow-sm overflow-hidden">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-gray-100 bg-gray-50">
-                    {['Name','Category','Purity','Weight','Price','Stock','Featured','Actions'].map(h=>(
-                      <th key={h} className="text-left py-3 px-4 text-gray-400 font-medium text-[12px]">{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {products.map(p=>(
-                    <tr key={p.id} className="border-b border-gray-50 hover:bg-gray-50">
-                      <td className="py-3 px-4 font-semibold text-[13px] max-w-[160px] truncate">{p.name}</td>
-                      <td className="py-3 px-4 text-gray-500 text-[12px]">{p.category_name}</td>
-                      <td className="py-3 px-4"><span className="bg-champ text-[11px] px-2 py-0.5 rounded">{p.purity?.toUpperCase()}</span></td>
-                      <td className="py-3 px-4 text-gray-500">{p.gold_weight}g</td>
-                      <td className="py-3 px-4 font-semibold">{formatPrice(p.price)}</td>
-                      <td className="py-3 px-4"><span className={`text-[11px] font-semibold ${p.stock_quantity===0?'text-red-500':'text-green-600'}`}>{p.stock_quantity}</span></td>
-                      <td className="py-3 px-4">{p.is_featured?'⭐':'—'}</td>
-                      <td className="py-3 px-4">
-                        <button onClick={()=>deleteProduct(p.id)} className="text-red-400 text-[11px] hover:text-red-600">Delete</button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
+          <ProductCatalog
+            products={products}
+            setProducts={setProducts}
+            goldRates={rates}
+          />
         )}
 
         {/* ── Orders ── */}

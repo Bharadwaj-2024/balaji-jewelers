@@ -13,9 +13,9 @@ module.exports = {
         champ:  { DEFAULT: '#F5E6C8', dark: '#E8D4B0' },
       },
       fontFamily: {
-        playfair: ['Playfair Display', 'serif'],
-        cormorant: ['Cormorant Garamond', 'serif'],
-        jost: ['Jost', 'sans-serif'],
+        playfair: ['var(--font-playfair)', 'Playfair Display', 'serif'],
+        cormorant: ['var(--font-cormorant)', 'Cormorant Garamond', 'serif'],
+        jost: ['var(--font-jost)', 'Jost', 'sans-serif'],
       },
       animation: {
         'fade-up':    'fadeUp 0.6s ease both',

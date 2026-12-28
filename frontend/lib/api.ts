@@ -26,9 +26,47 @@ export default api;
 // use these helpers instead of constructing URLs or Axios requests themselves.
 // ── API helpers ────────────────────────────────────────────
 
+// Lightweight client-side TTL cache & in-flight deduplication for static/slow-changing reads
+type CacheEntry<T> = { value: T; expiresAt: number };
+const responseCache = new Map<string, CacheEntry<any>>();
+const inFlightRequests = new Map<string, Promise<any>>();
+
+function cachedGet<T>(key: string, fetcher: () => Promise<T>, ttlMs: number): Promise<T> {
+  const now = Date.now();
+  const hit = responseCache.get(key);
+  if (hit && hit.expiresAt > now) {
+    return Promise.resolve(hit.value);
+  }
+  const pending = inFlightRequests.get(key);
+  if (pending) return pending;
+
+  const promise = fetcher()
+    .then((res) => {
+      responseCache.set(key, { value: res, expiresAt: Date.now() + ttlMs });
+      return res;
+    })
+    .finally(() => {
+      inFlightRequests.delete(key);
+    });
+
+  inFlightRequests.set(key, promise);
+  return promise;
+}
+
+export function invalidateApiCache(prefix?: string) {
+  if (!prefix) {
+    responseCache.clear();
+    return;
+  }
+  for (const key of responseCache.keys()) {
+    if (key.startsWith(prefix)) responseCache.delete(key);
+  }
+}
+
 export const authAPI = {
   register:        (data: any)           => api.post('/auth/register', data),
   login:           (data: any)           => api.post('/auth/login', data),
+  googleLogin:     (credential: string)  => api.post('/auth/google', { credential }),
   logout:          ()                    => api.post('/auth/logout'),
   me:              ()                    => api.get('/auth/me'),
   updateProfile:   (data: any)           => api.put('/auth/update-profile', data),
@@ -36,12 +74,13 @@ export const authAPI = {
 };
 
 export const productsAPI = {
-  getAll:    (params?: any)              => api.get('/products', { params }),
+  getAll:    (params?: any, signal?: AbortSignal) => api.get('/products', { params, signal }),
   getById:   (id: number | string)       => api.get(`/products/${id}`),
-  create:    (data: any)                 => api.post('/products', data),
-  update:    (id: number, data: any)     => api.put(`/products/${id}`, data),
-  delete:    (id: number)                => api.delete(`/products/${id}`),
+  create:    (data: any)                 => api.post('/products', data).then(r => { invalidateApiCache('categories'); return r; }),
+  update:    (id: number, data: any)     => api.put(`/products/${id}`, data).then(r => { invalidateApiCache('categories'); return r; }),
+  delete:    (id: number)                => api.delete(`/products/${id}`).then(r => { invalidateApiCache('categories'); return r; }),
   uploadImages: (id: number, form: FormData) => api.post(`/products/${id}/images`, form, { headers: { 'Content-Type': 'multipart/form-data' } }),
+  deleteImage: (id: number, imageId: number) => api.delete(`/products/${id}/images/${imageId}`),
 };
 
 export const cartAPI = {
@@ -72,8 +111,8 @@ export const reviewsAPI = {
 };
 
 export const goldRatesAPI = {
-  get:    ()                            => api.get('/gold-rates'),
-  update: (data: any)                   => api.put('/gold-rates', data),
+  get:    ()                            => cachedGet('gold-rates', () => api.get('/gold-rates'), 5 * 60 * 1000),
+  update: (data: any)                   => api.put('/gold-rates', data).then(r => { invalidateApiCache('gold-rates'); return r; }),
 };
 
 export const addressesAPI = {
@@ -84,8 +123,8 @@ export const addressesAPI = {
 };
 
 export const categoriesAPI = {
-  get:    ()                            => api.get('/categories'),
-  create: (data: any)                   => api.post('/categories', data),
+  get:    ()                            => cachedGet('categories', () => api.get('/categories'), 5 * 60 * 1000),
+  create: (data: any)                   => api.post('/categories', data).then(r => { invalidateApiCache('categories'); return r; }),
 };
 
 export const adminAPI = {

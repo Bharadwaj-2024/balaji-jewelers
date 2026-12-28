@@ -1,6 +1,6 @@
 'use client';
 // context/WishlistContext.tsx
-import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, ReactNode } from 'react';
 import toast from 'react-hot-toast';
 import { wishlistAPI } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
@@ -18,6 +18,11 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
   const [ids, setIds] = useState<number[]>([]);
   const [ready, setReady] = useState(false);
   const { user, loading: authLoading } = useAuth();
+  const idSet = useMemo(() => new Set(ids), [ids]);
+  const idSetRef = useRef(idSet);
+  useEffect(() => {
+    idSetRef.current = idSet;
+  }, [idSet]);
 
   useEffect(() => {
     if (authLoading) return;
@@ -41,8 +46,8 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
     if (ready && !user) localStorage.setItem('bj_wishlist', JSON.stringify(ids));
   }, [ids, ready, user]);
 
-  const toggle = (productId: number) => {
-    const exists = ids.includes(productId);
+  const toggle = useCallback((productId: number) => {
+    const exists = idSetRef.current.has(productId);
     setIds(prev => exists ? prev.filter(id => id !== productId) : [...prev, productId]);
     toast(exists ? 'Removed from wishlist' : '♥ Added to wishlist');
     if (user) {
@@ -52,12 +57,17 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
         toast.error('Could not update your wishlist');
       });
     }
-  };
+  }, [user]);
 
-  const isWished = (productId: number) => ids.includes(productId);
+  const isWished = useCallback((productId: number) => idSet.has(productId), [idSet]);
+
+  const value = useMemo(
+    () => ({ ids, toggle, isWished, count: ids.length }),
+    [ids, toggle, isWished]
+  );
 
   return (
-    <WishlistContext.Provider value={{ ids, toggle, isWished, count: ids.length }}>
+    <WishlistContext.Provider value={value}>
       {children}
     </WishlistContext.Provider>
   );
